@@ -1,13 +1,67 @@
 # VecPeek
 
-Fast SVG thumbnails for Windows File Explorer.
+Fast, accurate SVG thumbnails for Windows File Explorer.
 
-- **Fast:** a typical icon takes under a millisecond. No browser is started.
-- **Accurate:** drawn with [resvg](https://github.com/linebender/resvg), including CSS, text, filters, masks and `.svgz`.
-- **Self-contained:** one DLL, installed for your user only, no admin rights.
-- **Private:** never opens files or web addresses that an SVG links to.
+| Before (PowerToys) | After (VecPeek) |
+|:---:|:---:|
+| ![A black square instead of the logo](docs/before.png) | ![The logo drawn correctly](docs/after.png) |
+
+The same file in File Explorer. The small Edge badge is added by Windows, to show which app opens the file.
+
+## Why use it
+
+- **Fast:** about half a millisecond for a typical file.
+- **Accurate:** draws CSS, text, filters, masks, patterns, clip paths and `.svgz`, including files that trip up
+  other previewers.
+- **Light:** one 4 MB DLL. No browser, no .NET, no background program, no temporary files.
+- **Safe:** never opens the files or web addresses an SVG links to, and runs outside Explorer, so a bad file
+  shouldn't take Explorer down with it.
+- **Easy to remove:** installs for your user only, without admin rights, and puts the previous thumbnail handler
+  back when you uninstall it.
 
 Needs 64-bit (x64) Windows 10 or 11.
+
+## Compared with PowerToys
+
+![Nine SVG files drawn by PowerToys and by VecPeek](docs/comparison.png)
+
+| | PowerToys 0.103 | VecPeek 0.1 |
+|---|---|---|
+| Time per thumbnail (median of these 9 files, 256 px) | about 960 ms | about 0.5 ms |
+| Missing, blank or cropped | 4 of 9 | 0 of 9 |
+| Started for each file | a .NET program and a WebView2 (Edge) browser | nothing |
+| Temporary files for each file | SVG copy, bitmap and browser profile | none |
+
+<sub>Measured on one Windows 11 PC by running each thumbnailer directly, without Explorer's own overhead. The PowerToys time
+includes starting its program, because it does that for every file. Several of these files were picked because they are
+known to cause trouble, so expect fewer failures in an average folder.</sub>
+
+**Why PowerToys gets some files wrong.** It edits the SVG as plain text before giving it to the browser. For example,
+it looks for `width="` and also finds it inside `stroke-width="`
+([issue 51840](https://github.com/microsoft/PowerToys/issues/51840)). It then puts the SVG inside an HTML page, where
+XML features such as `svg:` prefixes and entities don't work. VecPeek reads the file as XML, as SVG is meant to be.
+
+**When PowerToys is the better choice:**
+
+- You want SVGs in the **preview pane**. VecPeek only makes thumbnails so far.
+- Your SVGs contain **HTML**, or change CSS variables per element. A real browser handles those; VecPeek doesn't.
+- You want other formats too, such as Markdown or G-code. You can keep PowerToys for those and turn off only its
+  SVG thumbnails.
+
+## How it works
+
+1. Explorer needs a thumbnail and loads `vecpeek.dll` in a separate Windows process (`dllhost.exe`). The process
+   stays around for the next files, so there is nothing to start each time.
+2. The DLL reads the SVG straight from Explorer into memory.
+3. It fixes what browsers tolerate but strict readers don't: compressed files, UTF-16 and Latin-1 text, wrongly
+   labelled images and CSS variables.
+4. If the file has text, it loads only the fonts that text needs, using Windows' own font list. Opening every
+   installed font would be much slower.
+5. [resvg](https://github.com/linebender/resvg), a dedicated SVG renderer, draws the picture at exactly the size
+   Explorer asked for. This runs on its own thread with a 5 second limit.
+6. The finished picture goes back to Explorer as a bitmap, and Windows caches it.
+
+The DLL is written in Zig and calls resvg, which is written in Rust, through its C interface.
 
 ## Install
 

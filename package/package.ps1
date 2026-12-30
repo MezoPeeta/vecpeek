@@ -41,6 +41,7 @@ if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item "$root\dist\build\bin\vecpeek.dll", "$PSScriptRoot\install.cmd", "$PSScriptRoot\uninstall.cmd", "$root\README.md" $stage
 if (Test-Path "$root\LICENSE") { Copy-Item "$root\LICENSE" $stage }
+Copy-Item -Recurse "$root\docs" $stage # Pictures used by the README
 
 # The licences of everything linked into the DLL require their notices to be included.
 $text = [System.Text.StringBuilder]::new()

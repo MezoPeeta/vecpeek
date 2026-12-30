@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" width="760" height="330" font-family="Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">Time to make one thumbnail, in milliseconds</title>
+<desc id="d">Simple icon: PowerToys 940 ms, VecPeek 1.1 ms. Text: PowerToys 905 ms, VecPeek 3.9 ms. Shadow (filter): PowerToys 879 ms, VecPeek 2.9 ms. Embedded PNG: PowerToys 869 ms, VecPeek 3.1 ms.</desc>
+<rect width="760" height="330" rx="8" fill="#fff"/>
+<text x="20" y="32" font-size="17" font-weight="600" fill="#191919">Time to make one thumbnail, in milliseconds</text>
+<text x="20" y="52" font-size="13" fill="#666">First thumbnail in a new process, 256 px. Shorter is better.</text>
+<rect x="20" y="68" width="12" height="12" rx="2" fill="#f47230"/><text x="38" y="79" font-size="13" fill="#191919">PowerToys 0.103</text>
+<rect x="160" y="68" width="12" height="12" rx="2" fill="#257de0"/><text x="178" y="79" font-size="13" fill="#191919">VecPeek 0.1</text>
+<text x="120" y="123.5" font-size="13" text-anchor="end" fill="#191919">Simple icon</text>
+<path d="M130 102h522.40q4.00 0 4.00 4.00v8.00q0 4.00 -4.00 4.00h-522.40z" fill="#f47230"/><text x="663.4" y="114.5" font-size="13" fill="#191919">940</text>
+<path d="M130 120h0.31q0.31 0 0.31 0.31v15.38q0 0.31 -0.31 0.31h-0.31z" fill="#257de0"/><text x="137.6" y="132.5" font-size="13" fill="#191919">1.1</text>
+<text x="120" y="177.5" font-size="13" text-anchor="end" fill="#191919">Text</text>
+<path d="M130 156h502.80q4.00 0 4.00 4.00v8.00q0 4.00 -4.00 4.00h-502.80z" fill="#f47230"/><text x="643.8" y="168.5" font-size="13" fill="#191919">905</text>
+<path d="M130 174h1.09q1.09 0 1.09 1.09v13.82q0 1.09 -1.09 1.09h-1.09z" fill="#257de0"/><text x="139.2" y="186.5" font-size="13" fill="#191919">3.9</text>
+<text x="120" y="231.5" font-size="13" text-anchor="end" fill="#191919">Shadow (filter)</text>
+<path d="M130 210h488.24q4.00 0 4.00 4.00v8.00q0 4.00 -4.00 4.00h-488.24z" fill="#f47230"/><text x="629.2" y="222.5" font-size="13" fill="#191919">879</text>
+<path d="M130 228h0.81q0.81 0 0.81 0.81v14.38q0 0.81 -0.81 0.81h-0.81z" fill="#257de0"/><text x="138.6" y="240.5" font-size="13" fill="#191919">2.9</text>
+<text x="120" y="285.5" font-size="13" text-anchor="end" fill="#191919">Embedded PNG</text>
+<path d="M130 264h482.64q4.00 0 4.00 4.00v8.00q0 4.00 -4.00 4.00h-482.64z" fill="#f47230"/><text x="623.6" y="276.5" font-size="13" fill="#191919">869</text>
+<path d="M130 282h0.87q0.87 0 0.87 0.87v14.26q0 0.87 -0.87 0.87h-0.87z" fill="#257de0"/><text x="138.7" y="294.5" font-size="13" fill="#191919">3.1</text>
+<path d="M130 94v220" stroke="#bbb"/></svg>

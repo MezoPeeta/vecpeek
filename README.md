@@ -88,10 +88,11 @@ The DLL is written in Zig and calls resvg, which is written in Rust, through its
 
 ## Install
 
-1. Download `VecPeek-<version>-x64-setup.exe` from the [latest release](https://github.com/MezoPeeta/vecpeek/releases/latest) and run it.
+1. If you use PowerToys, **first** turn off **SVG thumbnails** under **File Explorer add-ons**. Turning it off
+   later also removes VecPeek's registration, because both use the same registry entry.
+2. Download `VecPeek-<version>-x64-setup.exe` from the [latest release](https://github.com/MezoPeeta/vecpeek/releases/latest) and run it.
    Windows may warn that the publisher is unknown, because the file isn't signed.
    Choose **More info → Run anyway** if you trust where you got it.
-2. If you use PowerToys, turn off **SVG thumbnails** under **File Explorer add-ons**.
 
 To update, run the new version's setup.
 
@@ -108,6 +109,9 @@ instead. If another program handled SVG thumbnails before, such as PowerToys, it
 ## Problems
 
 **I still see the old icons.** Windows keeps old thumbnails. Run **Disk Cleanup**, tick **Thumbnails**, then reopen the folder.
+
+**Thumbnails stopped after changing PowerToys settings.** PowerToys took over or cleared the registry entry. Make sure
+its **SVG thumbnails** setting is off, then run the VecPeek setup again.
 
 **No thumbnails at all.** Use the Medium icons view or larger. In File Explorer Options → View, untick **Always show icons, never thumbnails**.
 

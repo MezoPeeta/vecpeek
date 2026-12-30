@@ -41,9 +41,22 @@ Type: files; Name: "{app}\*.old"
 Type: files; Name: "{app}\*.old"
 
 [Messages]
-FinishedLabelNoIcons=VecPeek is installed. Open a folder with SVG files to see their thumbnails.%n%nIf you use PowerToys, turn off "SVG thumbnails" in its File Explorer add-ons.%n%nFiles you viewed before may show old icons: run Disk Cleanup and tick Thumbnails.
+FinishedLabelNoIcons=VecPeek is installed. Open a folder with SVG files to see their thumbnails.%n%nFiles you viewed before may show old icons: run Disk Cleanup and tick Thumbnails.
 
 [Code]
+{ PowerToys uses the same registry entry, and clears it when its setting is turned off. }
+function InitializeSetup: Boolean;
+var
+  Handler: String;
+begin
+  Result := True;
+  if RegQueryStringValue(HKCU, 'Software\Classes\.svg\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}', '', Handler)
+    and (CompareText(Handler, '{10144713-1526-46C9-88DA-1FB52807A9FF}') = 0) then
+    Result := SuppressibleMsgBox('PowerToys is making your SVG thumbnails now.' + #13#10#13#10 +
+      'First turn off "SVG thumbnails" in PowerToys under File Explorer add-ons, then click OK. ' +
+      'If you turn it off later, VecPeek stops working until you install it again.', mbInformation, MB_OKCANCEL, IDOK) = IDOK;
+end;
+
 { Windows allows renaming a loaded DLL, but not overwriting or deleting it. }
 procedure MoveAside(const Dll: String);
 begin

@@ -29,7 +29,7 @@ if errorlevel 1 (
 
 echo Installed. Open a folder with SVG files to see their thumbnails.
 echo.
-echo - If you use PowerToys, turn off "SVG thumbnails" in its File Explorer add-ons.
+echo - If "SVG thumbnails" is on in PowerToys, turn it off, then run install.cmd again.
 echo - Files you viewed before may show old icons: run Disk Cleanup and tick Thumbnails.
 echo - To remove it, run uninstall.cmd.
 echo.

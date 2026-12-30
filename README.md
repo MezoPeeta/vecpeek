@@ -123,7 +123,7 @@ longer than 5 seconds to draw, are skipped.
 
 ## Build from source
 
-Needs Zig 0.15.1, the Visual Studio C++ build tools, and Rust 1.101.0 (`rustup toolchain install 1.101.0`),
+Needs Zig 0.17.1, the Visual Studio C++ build tools, and Rust 1.101.0 (`rustup toolchain install 1.101.0`),
 which is only used to build resvg.
 
 1. Unpack `resvg-0.51.0.tar.xz` from the [resvg v0.51.0 release](https://github.com/linebender/resvg/releases/tag/v0.51.0) into `vendor/`.

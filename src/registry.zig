@@ -75,7 +75,7 @@ pub fn close(key: HKEY) void {
 }
 
 fn isOurs(value: []const u16) bool {
-    return std.os.windows.eqlIgnoreCaseWTF16(value, L(clsid));
+    return std.os.windows.eqlIgnoreCaseWtf16(value, L(clsid));
 }
 
 fn create(parent: HKEY, path: [*:0]const u16) Error!HKEY {

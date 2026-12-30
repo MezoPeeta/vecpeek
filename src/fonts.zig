@@ -12,7 +12,8 @@ pub const Index = struct {
 
     pub fn load(arena: Allocator) Allocator.Error!Index {
         var fonts: std.ArrayList(Font) = .empty;
-        const root = std.process.getEnvVarOwned(arena, "SystemRoot") catch "C:\\Windows";
+        const environ: std.process.Environ = .{ .block = .global };
+        const root = environ.getAlloc(arena, "SystemRoot") catch "C:\\Windows";
         for ([_]windows.HKEY{ windows.HKEY_LOCAL_MACHINE, windows.HKEY_CURRENT_USER }) |hive|
             try readKey(arena, hive, root, &fonts);
         return .{ .fonts = fonts.items };
@@ -213,11 +214,11 @@ fn readKey(arena: Allocator, hive: windows.HKEY, root: []const u8, fonts: *std.A
         }
         if (kind != reg_sz) continue;
         const names = std.unicode.utf16LeToUtf8Alloc(arena, name_buf[0..name_len]) catch continue;
-        const file16 = std.mem.trimRight(u16, data_buf[0 .. data_len / 2], &.{0});
+        const file16 = std.mem.trimEnd(u16, data_buf[0 .. data_len / 2], &.{0});
         const file = std.unicode.utf16LeToUtf8Alloc(arena, file16) catch continue;
         // Machine-wide fonts are listed by file name, per-user ones by full path.
         const path = if (std.fs.path.isAbsoluteWindows(file))
-            try arena.dupeZ(u8, file)
+            try arena.dupeSentinel(u8, file, 0)
         else
             try std.fmt.allocPrintSentinel(arena, "{s}\\Fonts\\{s}", .{ root, file }, 0);
 

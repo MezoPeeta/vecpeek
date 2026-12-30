@@ -15,10 +15,13 @@ const gpa = std.heap.page_allocator;
 
 const max_file = 64 << 20;
 const max_size = 2560;
-const time_limit = 5 * std.time.ns_per_s;
+const time_limit: std.Io.Timeout = .{ .duration = .{ .raw = .fromSeconds(5), .clock = .awake } };
 /// Rendering can't be interrupted, so a timed-out thread is left behind. Past this
 /// many, stop accepting work instead of tying up more cores.
 const max_abandoned = 3;
+
+/// Only for locks and waiting, which this instance supports from any thread.
+const io = std.Io.Threaded.global_single_threaded.io();
 
 /// Tells Zig not to export its own entry point, so the C runtime's is used. resvg needs
 /// the runtime to be initialized.
@@ -151,7 +154,7 @@ fn toBitmap(rgba: []const u8, width: u32, height: u32) !com.HBITMAP {
 
 // --- Rendering on a worker thread ------------------------------------------
 
-var renderer_lock: std.Thread.Mutex = .{};
+var renderer_lock: std.Io.Mutex = .init;
 var renderer: ?svg.Renderer = null;
 var abandoned: std.atomic.Value(u32) = .init(0);
 
@@ -160,7 +163,7 @@ const Job = struct {
     data: []const u8,
     cx: u32,
     refs: std.atomic.Value(u32) = .init(1),
-    done: std.Thread.ResetEvent = .{},
+    done: std.Io.Event = .unset,
     failure: ?anyerror = null,
     pixels: []u8 = &.{},
     width: u32 = 0,
@@ -175,7 +178,7 @@ const Job = struct {
             return err;
         };
         thread.detach();
-        self.done.timedWait(time_limit) catch {
+        self.done.waitTimeout(io, time_limit) catch {
             _ = abandoned.fetchAdd(1, .monotonic);
             return error.Timeout;
         };
@@ -186,14 +189,14 @@ const Job = struct {
         self.render() catch |err| {
             self.failure = err;
         };
-        self.done.set();
+        self.done.set(io);
         self.unref();
     }
 
     fn render(self: *Job) !void {
         const tree = blk: {
-            renderer_lock.lock();
-            defer renderer_lock.unlock();
+            renderer_lock.lockUncancelable(io);
+            defer renderer_lock.unlock(io);
             if (renderer == null) renderer = try .init(gpa);
             break :blk try renderer.?.parse(self.data);
         };

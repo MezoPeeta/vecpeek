@@ -20,7 +20,32 @@ extern "ole32" fn CoUninitialize() callconv(.winapi) void;
 
 const Bitmap = extern struct { type: i32, width: i32, height: i32, stride: i32, planes: u16, bpp: u16, bits: ?[*]const u8 };
 
+extern "kernel32" fn LoadLibraryW([*:0]const u16) callconv(.winapi) ?windows.HMODULE;
+extern "kernel32" fn GetProcAddress(windows.HMODULE, [*:0]const u8) callconv(.winapi) ?*const anyopaque;
+extern "kernel32" fn K32GetProcessMemoryInfo(windows.HANDLE, *MemoryCounters, u32) callconv(.winapi) i32;
+
+const MemoryCounters = extern struct {
+    size: u32 = @sizeOf(MemoryCounters),
+    page_faults: u32 = 0,
+    /// Peak and current working set, then four paged and non-paged pool sizes.
+    other: [6]usize = @splat(0),
+    pagefile: usize = 0,
+    peak_pagefile: usize = 0,
+};
+
+var io: std.Io = undefined;
 var factory: *com.IClassFactory = undefined;
+
+const Timer = struct {
+    start: std.Io.Timestamp,
+
+    fn begin() Timer {
+        return .{ .start = std.Io.Clock.awake.now(io) };
+    }
+    fn read(self: Timer) u64 {
+        return @intCast(self.start.durationTo(std.Io.Clock.awake.now(io)).nanoseconds);
+    }
+};
 
 fn expect(ok: bool, comptime what: []const u8) void {
     std.debug.print("{s}  {s}\n", .{ if (ok) "pass" else "FAIL", what });
@@ -82,6 +107,13 @@ fn checkRules() void {
     expect(p.vtable.base.Release(p) == 0, "object freed");
 }
 
+fn repeat(comptime text: []const u8, comptime count: usize) *const [text.len * count]u8 {
+    return comptime blk: {
+        const copies: [count][text.len]u8 = @splat(text[0..text.len].*);
+        break :blk @ptrCast(&copies);
+    };
+}
+
 fn checkBadInput(dir: []const u8) !void {
     for ([_][]const u8{ "", "x", "<svg", "\x1f\x8b", "\xff\xfe", "<svg xmlns='http://www.w3.org/2000/svg' width='0' height='0'/>" }) |bad| {
         const r = thumbnail(bad, 64);
@@ -90,15 +122,15 @@ fn checkBadInput(dir: []const u8) !void {
     expect(true, "bad input is refused");
 
     // Deep nesting: must not crash the process.
-    const deep = "<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'>" ++ "<g opacity='.9'>" ** 20000 ++ "<rect width='9' height='9'/>" ++ "</g>" ** 20000 ++ "</svg>";
+    const deep = "<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'>" ++ repeat("<g opacity='.9'>", 20000) ++ "<rect width='9' height='9'/>" ++ repeat("</g>", 20000) ++ "</svg>";
     const nested = thumbnail(deep, 64);
     if (nested.bitmap) |b| _ = com.DeleteObject(b);
     expect(true, "20,000 nested groups survive");
 
     // An SVG must not be able to pull in other files.
     const path = try std.fs.path.join(gpa, &.{ dir, "external.svg" });
-    try std.fs.cwd().writeFile(.{ .sub_path = path, .data = "<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><rect width='9' height='9'/></svg>" });
-    defer std.fs.cwd().deleteFile(path) catch {};
+    try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = path, .data = "<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><rect width='9' height='9'/></svg>" });
+    defer std.Io.Dir.cwd().deleteFile(io, path) catch {};
     const doc = try std.fmt.allocPrint(gpa, "<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><image href='{s}' width='9' height='9'/></svg>", .{path});
     const r = thumbnail(doc, 9);
     var empty = false;
@@ -122,7 +154,9 @@ fn hammer(files: []const []const u8, rounds: usize, offset: usize, errors: *std.
 }
 
 fn memory() !usize {
-    return (try windows.GetProcessMemoryInfo(windows.self_process_handle)).PagefileUsage;
+    var counters: MemoryCounters = .{};
+    if (K32GetProcessMemoryInfo(windows.GetCurrentProcess(), &counters, counters.size) == 0) return error.MemoryInfo;
+    return counters.pagefile;
 }
 
 fn stress(files: []const []const u8) !void {
@@ -133,13 +167,13 @@ fn stress(files: []const []const u8) !void {
     const rounds = [_]usize{ 4, 12, 12 };
     for (rounds, 0..) |count, pass| {
         var threads: [8]std.Thread = undefined;
-        var timer = try std.time.Timer.start();
+        const timer: Timer = .begin();
         for (&threads, 0..) |*t, i| t.* = try std.Thread.spawn(.{}, hammer, .{ files, count, i * 7, &errors });
         for (threads) |t| t.join();
         const total = threads.len * count * files.len;
         const ns = timer.read();
         const now = try memory();
-        const gdi = GetGuiResources(windows.self_process_handle, 0);
+        const gdi = GetGuiResources(windows.GetCurrentProcess(), 0);
         std.debug.print("      {d} thumbnails on 8 threads: {d:.0}/s, memory {d} MB, GDI objects {d}\n", .{
             total, @as(f64, @floatFromInt(total)) / (@as(f64, @floatFromInt(ns)) / 1e9), now >> 20, gdi,
         });
@@ -154,14 +188,15 @@ fn stress(files: []const []const u8) !void {
     expect(errors.load(.monotonic) == 0, "every object released under load");
 }
 
-pub fn main() !void {
-    const args = try std.process.argsAlloc(gpa);
+pub fn main(init: std.process.Init) !void {
+    io = init.io;
+    const args = try init.minimal.args.toSlice(init.arena.allocator());
     const size = try std.fmt.parseInt(u32, args[2], 10);
     _ = CoInitializeEx(null, 2);
 
-    var timer = try std.time.Timer.start();
-    var dll = try std.DynLib.open(args[1]);
-    const getClass = dll.lookup(GetClassObject, "DllGetClassObject") orelse return error.MissingExport;
+    var timer: Timer = .begin();
+    const dll = LoadLibraryW(try std.unicode.wtf8ToWtf16LeAllocZ(gpa, args[1])) orelse return error.DllNotLoaded;
+    const getClass: GetClassObject = @ptrCast(GetProcAddress(dll, "DllGetClassObject") orelse return error.MissingExport);
     std.debug.print("      DLL loaded in {d} us\n", .{timer.read() / 1000});
     var out: ?*anyopaque = null;
     expect(getClass(&com.IID_IUnknown, &com.IID_IClassFactory, &out) == com.CLASS_E_CLASSNOTAVAILABLE, "other classes refused");
@@ -172,10 +207,10 @@ pub fn main() !void {
     if (!only_times) checkRules();
     if (!only_times) try checkBadInput(std.fs.path.dirname(args[4]) orelse ".");
 
-    const list = try std.fs.cwd().readFileAlloc(gpa, args[3], 16 << 20);
+    const list = try std.Io.Dir.cwd().readFileAlloc(io, args[3], gpa, .limited(16 << 20));
     var files: std.ArrayList([]const u8) = .empty;
     var lines = std.mem.tokenizeAny(u8, list, "\r\n");
-    while (lines.next()) |path| try files.append(gpa, try std.fs.cwd().readFileAlloc(gpa, path, 64 << 20));
+    while (lines.next()) |path| try files.append(gpa, try std.Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(64 << 20)));
 
     const width = columns * size;
     const height: u32 = @intCast((files.items.len + columns - 1) / columns * size);
@@ -184,7 +219,7 @@ pub fn main() !void {
     var ok: usize = 0;
     var times: std.ArrayList(u64) = .empty;
     for (files.items, 0..) |data, i| {
-        timer.reset();
+        timer = .begin();
         const r = thumbnail(data, size);
         try times.append(gpa, timer.read() / 1000);
         if (only_times) std.debug.print("time {d}\n", .{times.items[i]});
@@ -215,14 +250,14 @@ pub fn main() !void {
 }
 
 fn writeBmp(path: []const u8, bgra: []const u8, w: u32, h: u32) !void {
-    const file = try std.fs.cwd().createFile(path, .{});
-    defer file.close();
+    const file = try std.Io.Dir.cwd().createFile(io, path, .{});
+    defer file.close(io);
     var head: [14]u8 = @splat(0);
     head[0..2].* = "BM".*;
     std.mem.writeInt(u32, head[2..6], @intCast(54 + bgra.len), .little);
     std.mem.writeInt(u32, head[10..14], 54, .little);
     const info: com.BITMAPINFOHEADER = .{ .biWidth = @intCast(w), .biHeight = -@as(i32, @intCast(h)) };
-    try file.writeAll(&head);
-    try file.writeAll(std.mem.asBytes(&info));
-    try file.writeAll(bgra);
+    try file.writeStreamingAll(io, &head);
+    try file.writeStreamingAll(io, std.mem.asBytes(&info));
+    try file.writeStreamingAll(io, bgra);
 }

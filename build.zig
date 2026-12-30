@@ -8,7 +8,7 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
         .default_target = .{ .cpu_arch = .x86_64, .os_tag = .windows, .abi = .msvc },
     });
-    const optimize = b.option(std.builtin.OptimizeMode, "optimize", "Default: ReleaseFast") orelse .ReleaseFast;
+    const optimize = b.option(std.builtin.Optimize, "optimize", "Default: fast") orelse .fast;
     const strip = b.option(bool, "strip", "Leave out debug info");
     const test_step = b.step("test", "Run unit tests");
 
@@ -41,7 +41,7 @@ fn resvgModule(
     b: *std.Build,
     root: []const u8,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.builtin.Optimize,
     link_libc: bool,
 ) *std.Build.Module {
     const mod = b.createModule(.{
@@ -50,7 +50,13 @@ fn resvgModule(
         .optimize = optimize,
         .link_libc = link_libc,
     });
-    mod.addIncludePath(b.path(resvg_dir ++ "/crates/c-api"));
+    const header = b.addTranslateC(.{
+        .root_source_file = b.path(resvg_dir ++ "/crates/c-api/resvg.h"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = link_libc,
+    });
+    mod.addImport("resvg", header.createModule());
     mod.addObjectFile(b.path(resvg_dir ++ "/target/release/resvg.lib"));
     // From `rustc --print native-static-libs`, plus advapi32 for the registry.
     for ([_][]const u8{ "kernel32", "ntdll", "userenv", "ws2_32", "dbghelp", "synchronization", "advapi32" }) |lib| {
@@ -62,7 +68,7 @@ fn resvgModule(
 /// Zig always gives a DLL the dynamic C runtime, which would make it depend on
 /// vcruntime140.dll and clash with resvg's static one. Link the static one ourselves.
 fn linkStaticCrt(b: *std.Build, mod: *std.Build.Module) void {
-    const sdk = std.zig.WindowsSdk.find(b.allocator, .x86_64) catch @panic("Windows SDK not found");
+    const sdk = std.zig.WindowsSdk.find(b.allocator, b.graph.io, .x86_64, &b.graph.environ_map) catch @panic("Windows SDK not found");
     const kit = sdk.windows10sdk orelse @panic("Windows 10/11 SDK not found");
     const lib = b.fmt("{s}\\Lib\\{s}", .{ kit.path, kit.version });
     mod.addLibraryPath(.{ .cwd_relative = sdk.msvc_lib_dir orelse @panic("MSVC build tools not found") });

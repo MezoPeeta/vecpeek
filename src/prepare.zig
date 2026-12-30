@@ -56,7 +56,7 @@ fn toUtf8(arena: Allocator, data: []const u8) Error![]const u8 {
     if (std.unicode.utf8ValidateSlice(data)) return data;
 
     // Old exporters use Latin-1. Only accept it for something that looks like XML.
-    const start = std.mem.trimLeft(u8, data, " \t\r\n");
+    const start = std.mem.trimStart(u8, data, " \t\r\n");
     if (start.len == 0 or start[0] != '<' or std.mem.indexOfScalar(u8, data, 0) != null)
         return error.NotUtf8;
     var out: std.ArrayList(u8) = try .initCapacity(arena, data.len * 2);
@@ -122,7 +122,7 @@ fn collectVariables(arena: Allocator, text: []const u8, vars: *Variables) Error!
             j = std.mem.indexOfAnyPos(u8, text, j, "\"'>") orelse return;
             if (text[j] == '>') break;
             const close = std.mem.indexOfScalarPos(u8, text, j + 1, text[j]) orelse return;
-            const before = std.mem.trimRight(u8, text[name_end..j], " \t\r\n=");
+            const before = std.mem.trimEnd(u8, text[name_end..j], " \t\r\n=");
             if (std.mem.endsWith(u8, before, "style") and before.len > 5 and std.ascii.isWhitespace(before[before.len - 6]))
                 try collectDeclarations(arena, text[j + 1 .. close], is_root, vars);
             j = close + 1;
@@ -189,7 +189,7 @@ fn collectDeclarations(arena: Allocator, body: []const u8, on_root: bool, vars: 
         start = end + 1;
         if (!std.mem.startsWith(u8, decl, "--")) continue;
         const colon = std.mem.indexOfScalar(u8, decl, ':') orelse continue;
-        const name = std.mem.trimRight(u8, decl[0..colon], " \t\r\n");
+        const name = std.mem.trimEnd(u8, decl[0..colon], " \t\r\n");
         var value = decl[colon + 1 ..];
         if (std.mem.lastIndexOfScalar(u8, value, '!')) |bang| value = value[0..bang];
         value = std.mem.trim(u8, value, " \t\r\n");
@@ -332,6 +332,13 @@ test "css variables" {
     );
 }
 
+fn repeat(comptime text: []const u8, comptime count: usize) *const [text.len * count]u8 {
+    return comptime blk: {
+        const copies: [count][text.len]u8 = @splat(text[0..text.len].*);
+        break :blk @ptrCast(&copies);
+    };
+}
+
 test "malformed and hostile variables terminate" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
@@ -340,8 +347,8 @@ test "malformed and hostile variables terminate" {
         "<svg><style>:root{--a:1", "<svg style='--a:var(--b);--b:var(--a)' x='var(--a)'",
         "var(",                    "<",
         "<svg",                    "<style>{{{</style>var(--x)",
-        "<svg style='--a:" ++ "var(--b)" ** 40 ++ ";--b:" ++ "var(--c)" ** 40 ++ ";--c:" ++ "var(--d)" ** 40 ++
-            ";--d:" ++ "var(--e)" ** 40 ++ ";--e:" ++ "x" ** 40 ++ "' f='var(--a)'/>",
+        "<svg style='--a:" ++ repeat("var(--b)", 40) ++ ";--b:" ++ repeat("var(--c)", 40) ++ ";--c:" ++ repeat("var(--d)", 40) ++
+            ";--d:" ++ repeat("var(--e)", 40) ++ ";--e:" ++ repeat("x", 40) ++ "' f='var(--a)'/>",
     };
     for (inputs) |input| {
         const out = try prepare(arena.allocator(), input);

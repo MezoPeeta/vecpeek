@@ -3,9 +3,7 @@ const std = @import("std");
 const fonts = @import("fonts.zig");
 const prep = @import("prepare.zig");
 
-pub const c = @cImport({
-    @cInclude("resvg.h");
-});
+pub const c = @import("resvg");
 
 pub const Error = error{
     TooLarge,

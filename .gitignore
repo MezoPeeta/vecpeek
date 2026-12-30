@@ -1,0 +1,5 @@
+vendor/
+.zig-cache/
+zig-out/
+__pycache__/
+dist/

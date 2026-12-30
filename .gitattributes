@@ -1,0 +1,4 @@
+*.cmd text eol=crlf
+*.patch text eol=lf
+*.zig text eol=lf
+tests/svgs/* -text

@@ -1,0 +1,14 @@
+--- a/crates/c-api/lib.rs
++++ b/crates/c-api/lib.rs
+@@ -138,6 +138,11 @@
+         usvg::Resolvers {
+             #[cfg(feature = "text")]
+             font: &self.font_resolver,
++            // Never open files or network paths named by an untrusted document.
++            image_href: usvg::ImageHrefResolver {
++                resolve_string: Box::new(|_, _, _| None),
++                ..Default::default()
++            },
+             ..usvg::Resolvers::default()
+         }
+     }

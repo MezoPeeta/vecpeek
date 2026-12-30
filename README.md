@@ -137,6 +137,7 @@ After that, `zig build` is enough to rebuild while developing.
 
 ### Tests
 
+- `git config core.hooksPath .githooks` makes Git run the tests before every push. Do this once after cloning.
 - `zig build test` runs the unit tests.
 - `zig-out\bin\host.exe zig-out\bin\vecpeek.dll 128 list.txt sheet.bmp` loads the DLL like Explorer does, without
   registering it, and checks its behaviour, output and memory use. `list.txt` holds one SVG path per line.

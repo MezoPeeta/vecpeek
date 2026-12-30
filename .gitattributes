@@ -3,3 +3,4 @@
 *.zig text eol=lf
 tests/svgs/* -text
 *.png binary
+.githooks/* text eol=lf

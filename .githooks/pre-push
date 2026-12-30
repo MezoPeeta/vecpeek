@@ -1,0 +1,32 @@
+#!/bin/sh
+# Runs the tests before every push. Turn on once per clone:
+#   git config core.hooksPath .githooks
+# Tests the files on disk, including uncommitted changes.
+
+# Nothing to test when the push only deletes branches or tags.
+pushing=no
+while read -r _ local_sha _ _; do
+    case $local_sha in *[!0]*) pushing=yes ;; esac
+done
+[ $pushing = yes ] || exit 0
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+fail() {
+    echo "pre-push: $1 Nothing was pushed." >&2
+    exit 1
+}
+
+echo "pre-push: running tests..." >&2
+zig fmt --check build.zig src tests >&2 || fail "Run 'zig fmt build.zig src tests'."
+zig build test install >&2 || fail "The build or unit tests failed."
+
+# Load the DLL like Explorer does. Absolute path: the linked-file check needs one.
+out="$(pwd -W)/zig-out/pre-push"
+mkdir -p "$out"
+ls tests/svgs/* > "$out/list.txt"
+zig-out/bin/host.exe zig-out/bin/vecpeek.dll 128 "$out/list.txt" "$out/sheet.bmp" > "$out/log.txt" 2>&1 || {
+    cat "$out/log.txt" >&2
+    fail "The DLL checks failed."
+}
+echo "pre-push: all tests passed." >&2

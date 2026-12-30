@@ -1,8 +1,8 @@
-//! host <vecpeek.dll> <size> <list.txt> <sheet.bmp>
+//! host <vecpeek.dll> <size> <list.txt> <sheet.bmp> [--times]
 //!
 //! Loads the DLL and drives it through COM the way Explorer does, without registering
 //! it: checks the interface rules, renders every file, then hammers it from 8 threads
-//! while watching for leaks.
+//! while watching for leaks. With --times, only prints the microseconds for each file.
 const std = @import("std");
 const com = @import("com");
 const windows = std.os.windows;
@@ -168,8 +168,9 @@ pub fn main() !void {
     if (getClass(&clsid, &com.IID_IClassFactory, &out) != 0) return error.NoFactory;
     factory = @ptrCast(@alignCast(out.?));
 
-    checkRules();
-    try checkBadInput(std.fs.path.dirname(args[4]) orelse ".");
+    const only_times = args.len > 5;
+    if (!only_times) checkRules();
+    if (!only_times) try checkBadInput(std.fs.path.dirname(args[4]) orelse ".");
 
     const list = try std.fs.cwd().readFileAlloc(gpa, args[3], 16 << 20);
     var files: std.ArrayList([]const u8) = .empty;
@@ -186,6 +187,7 @@ pub fn main() !void {
         timer.reset();
         const r = thumbnail(data, size);
         try times.append(gpa, timer.read() / 1000);
+        if (only_times) std.debug.print("time {d}\n", .{times.items[i]});
         const b = r.bitmap orelse continue;
         defer _ = com.DeleteObject(b);
         ok += 1;
@@ -201,6 +203,7 @@ pub fn main() !void {
             for (d[0..3], s[0..3]) |*dst, src| dst.* = src +| (255 - s[3]);
         };
     }
+    if (only_times) return;
     std.mem.sort(u64, times.items, {}, std.sort.asc(u64));
     std.debug.print("      {d}/{d} files gave a thumbnail; median {d} us, slowest {d} us\n", .{
         ok, files.items.len, times.items[times.items.len / 2], times.items[times.items.len - 1],
